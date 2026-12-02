@@ -4,6 +4,7 @@ use crate::model::{Adapter, BatteryFlow, Power};
 
 /// class/power_supply holds the battery, the mains adapter and any USB power source, each
 /// with a `type`. A peripheral's own battery (a mouse, a phone) says scope=Device and is skipped.
+/// A Raspberry Pi names none of these; its firmware's undervoltage flag is a hwmon device.
 pub fn collect(sys: &str, smc: Option<&Smc>) -> Power {
     let root = format!("{sys}/class/power_supply");
     let mut battery: Option<String> = None;
@@ -31,12 +32,14 @@ pub fn collect(sys: &str, smc: Option<&Smc>) -> Power {
     }
     // What the SMC says was negotiated is the adapter, whatever the plain supplies left unsaid.
     let adapter = smc.and_then(smc_adapter).or(adapter);
+    let undervoltage = undervoltage(sys);
     let Some(battery) = battery else {
         // A machine with no battery runs from the wall, whether or not it names a supply.
-        return Power { external_connected: external_connected || !saw_supply, charging: false, fully_charged: false, percent: 0, time_remaining_min: None, adapter, battery: None };
+        return Power { no_battery: true, external_connected: external_connected || !saw_supply, charging: false, fully_charged: false, percent: 0, time_remaining_min: None, adapter, battery: None, undervoltage };
     };
     let status = sysfs::string(&format!("{battery}/status")).unwrap_or_default();
     Power {
+        no_battery: false,
         external_connected,
         charging: status == "Charging",
         fully_charged: status == "Full",
@@ -45,7 +48,21 @@ pub fn collect(sys: &str, smc: Option<&Smc>) -> Power {
         adapter,
         // Microvolts and microamps; some drivers sign the current, the status says which way.
         battery: BatteryFlow::from_milli(sysfs::int(&format!("{battery}/voltage_now")).unwrap_or(0) / 1000, sysfs::int(&format!("{battery}/current_now")).unwrap_or(0) / 1000),
+        undervoltage,
     }
+}
+
+// The Raspberry Pi firmware's flag, as the rpi_volt hwmon device's in0_lcrit_alarm: 1 while the
+// supply is under what the board needs. A Pi 4 measures neither volts nor amps, so this is all
+// it can say about its supply.
+fn undervoltage(sys: &str) -> Option<bool> {
+    let root = format!("{sys}/class/hwmon");
+    sysfs::entries(&root)
+        .into_iter()
+        .map(|name| format!("{root}/{name}"))
+        .find(|dir| sysfs::string(&format!("{dir}/name")).as_deref() == Some("rpi_volt"))
+        .and_then(|dir| sysfs::int(&format!("{dir}/in0_lcrit_alarm")))
+        .map(|alarm| alarm != 0)
 }
 
 // Charge over current, or energy over power, whichever pair the battery's driver publishes.

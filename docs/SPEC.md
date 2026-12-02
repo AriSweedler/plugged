@@ -75,8 +75,13 @@ document written before `network` existed reads as `[]`, so it keeps `schemaVers
 `timeRemainingMin` (optional: to empty on battery, to full while charging), `adapter` (optional:
 `watts`, `volts`, `amps`, `description`, only when the source says what it negotiated),
 `battery` (optional: `watts`, `volts`, `amps` flowing into the battery while `charging`, out of
-it otherwise; left out when nothing flows). A machine with no battery reports
-`externalConnected: true`, the other flags `false`, `percent: 0`.
+it otherwise; left out when nothing flows), `noBattery` (optional: `true` on a machine with
+no battery, which runs only while plugged in; left out otherwise), `undervoltage` (optional:
+`true` while the supply sags below what the machine needs, `false` while it does not; left out
+where the platform cannot tell). A machine with no battery reports `noBattery: true`,
+`externalConnected: true`, the other flags `false`, `percent: 0`, and no `battery` or
+`timeRemainingMin`; the views say "no battery, powered" in place of a percentage, and name the
+supply's health beside the source where `undervoltage` is known.
 
 Where the power comes in is the port whose `powerIn` is `true`. The views name it beside the
 adapter, and the dashboard draws a line from that port's row to the Power panel. A platform
@@ -94,8 +99,8 @@ the same rail in the frame's gutter: power yellow, network blue.
 
 | platform | reads | cannot know |
 |---|---|---|
-| macOS | the IORegistry (IOKit) and AppKit's screens; a port's `powerOut` from `AppleSmartBattery`'s `PowerOutDetails`, whose `PortIndex` is the port's number less one (seen on an Apple silicon MacBook Pro) | a Wi-Fi link's `speedMbps`; `powerOut` where the battery publishes no `PowerOutDetails` (Intel Macs) |
-| Linux | sysfs: `bus/usb/devices` (with each device's `port` link and the port's `peer`, which pairs a USB 3 hub's two halves under one `containerId` made of their names, `1-7+6-2`), `class/power_supply`, `class/drm`, `class/net`; udev's database beside it (`/run/udev/data`) for a disk's volume labels | `ports`, `containerId` of any other device, `main`, the name of a volume with no label; `adapter` unless a supply publishes its contract; a port's `powerOut` |
+| macOS | the IORegistry (IOKit) and AppKit's screens; a port's `powerOut` from `AppleSmartBattery`'s `PowerOutDetails`, whose `PortIndex` is the port's number less one (seen on an Apple silicon MacBook Pro) | a Wi-Fi link's `speedMbps`; `undervoltage`; `powerOut` where the battery publishes no `PowerOutDetails` (Intel Macs) |
+| Linux | sysfs: `bus/usb/devices` (with each device's `port` link and the port's `peer`, which pairs a USB 3 hub's two halves under one `containerId` made of their names, `1-7+6-2`), `class/power_supply`, `class/drm`, `class/net`, `class/hwmon` (a Raspberry Pi's `rpi_volt` device, whose `in0_lcrit_alarm` is `undervoltage`); udev's database beside it (`/run/udev/data`) for a disk's volume labels | `ports`, `containerId` of any other device, `main`, the name of a volume with no label; `adapter` unless a supply publishes its contract (a Pi 4 measures neither volts nor amps); `undervoltage` but on a Pi; a port's `powerOut` |
 | Linux on an Intel Mac | the above, and the SMC through applesmc's `key_at_index` files when the machine lets the user write the index (root only by default) | as Linux, except: `ports` are known for power only (`active` means a source is on the port, `transports` is empty), with the port in use and the `adapter` it negotiated |
 
 A new platform is a set of collectors that fills the snapshot, a branch in
@@ -114,7 +119,8 @@ A new platform is a set of collectors that fills the snapshot, a branch in
   equal `expected.json` (with `generatedAt` and `host` pinned) and, rendered, `expected.txt`
   (the text view) and `expected.frame.txt` (the dashboard, 84 columns, uncolored: what
   `plugged tui - --width 84` prints off a terminal). So a Mac catches a Linux regression, and
-  a change to either view shows up as a diff.
+  a change to either view shows up as a diff. `pi-nobattery` is a Raspberry Pi: no battery, no
+  supply named, the undervoltage flag clear.
 - **Recorded snapshots.** Each `tests/snapshots/<name>.json` is a snapshot document, from any
   platform, with `<name>.txt` and `<name>.frame.txt` beside it. `mac-charging` is a Mac fed
   through one of its ports: the case that draws the power link.

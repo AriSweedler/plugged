@@ -2,7 +2,7 @@
 //! can be drawn across panel borders, then emitted as ANSI (or plain, for tests and pipes).
 
 use super::merge::merge_containers;
-use super::{carried_interfaces, carrier_name, compact, detail, device_names, feeding_port, label, link_rate, linked_interface, power_state, refresh};
+use super::{carried_interfaces, carrier_name, compact, detail, device_names, feeding_port, label, link_rate, linked_interface, power_state, refresh, supply_health};
 use crate::model::{Display, Interface, Port, Power, Snapshot, UsbDevice};
 
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -299,13 +299,18 @@ fn power_rows(p: &Power, feeding: Option<&Port>, ports: &[Port]) -> (Vec<Row>, O
     } else {
         fg(YELLOW)
     };
-    let mut rows = vec![join(vec![
-        cells(&"\u{2588}".repeat(filled), fg(level)),
-        cells(&"\u{2591}".repeat(GAUGE - filled), DIM),
-        cells(&format!("  {}%", p.percent), strong(level)),
-        cells("  ", PLAIN),
-        cells(&power_state(p), state_style),
-    ])];
+    // No battery, no gauge: an empty bar at 0% would read as a dead battery.
+    let mut rows = vec![if p.no_battery {
+        join(vec![cells("no battery", BOLD), cells("  \u{00B7}  ", DIM), cells("powered", fg(GREEN))])
+    } else {
+        join(vec![
+            cells(&"\u{2588}".repeat(filled), fg(level)),
+            cells(&"\u{2591}".repeat(GAUGE - filled), DIM),
+            cells(&format!("  {}%", p.percent), strong(level)),
+            cells("  ", PLAIN),
+            cells(&power_state(p), state_style),
+        ])
+    }];
     if let Some(flow) = &p.battery {
         let direction = if p.charging { "in" } else { "out" };
         rows.push(join(vec![
@@ -324,6 +329,7 @@ fn power_rows(p: &Power, feeding: Option<&Port>, ports: &[Port]) -> (Vec<Row>, O
             cells(&format!("  \u{00B7}  {} V \u{00D7} {} A", compact(a.volts), compact(a.amps)), PLAIN),
             cells(&if a.description.is_empty() { String::new() } else { format!("  \u{00B7}  {}", a.description) }, PLAIN),
             cells(&on.unwrap_or_default(), POWER),
+            health_cells(p),
         ]));
     } else if p.external_connected {
         source_row = Some(rows.len());
@@ -334,6 +340,7 @@ fn power_rows(p: &Power, feeding: Option<&Port>, ports: &[Port]) -> (Vec<Row>, O
                 Some(on) => cells(&on, POWER),
                 None => cells("  \u{00B7}  port unknown", DIM),
             },
+            health_cells(p),
         ]));
     }
     for port in ports {
@@ -346,6 +353,14 @@ fn power_rows(p: &Power, feeding: Option<&Port>, ports: &[Port]) -> (Vec<Row>, O
         ]));
     }
     (rows, source_row)
+}
+
+// The supply's health, after the source: green when sound, red when it sags.
+fn health_cells(p: &Power) -> Row {
+    match supply_health(p) {
+        Some(health) => cells(&format!("  \u{00B7}  {health}"), if p.undervoltage == Some(true) { strong(RED) } else { fg(GREEN) }),
+        None => Vec::new(),
+    }
 }
 
 /// The Devices panel's rows, and the locationId of the device each row is: where a link out of

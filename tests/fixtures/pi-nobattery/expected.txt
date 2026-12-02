@@ -1,0 +1,17 @@
+Ports
+  (none)
+
+USB
+  USB2.0 Hub             480 Mb/s  bus 1
+    3D Printer  Example  12 Mb/s
+
+Network
+  Ethernet  eth0   ○
+  Wi-Fi     wlan0  ●
+
+Displays
+  (none)
+
+Power
+  no battery, powered
+  source  external power  port unknown  supply ok

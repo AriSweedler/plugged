@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes the recorded machines under tests/fixtures/<name>/sys: sysfs trees shaped like a 2017
-MacBook Pro under NixOS. Serials and EDIDs are made up.
+MacBook Pro under NixOS, and a Raspberry Pi. Serials and EDIDs are made up.
 
   laptop-nixos   on mains, a dock's hub (two halves, on peered USB 2 and USB 3 ports), a keyboard, a 4K monitor, Wi-Fi up and a built-in
                  Ethernet port with no cable in it; its SMC cannot be read
@@ -8,6 +8,8 @@ MacBook Pro under NixOS. Serials and EDIDs are made up.
                  volumes (udev's database beside sys/, as run/) and the dock's Ethernet adapter
                  carrying the network; its SMC can be read, so the ports, the port in use and
                  the adapter are known
+  pi-nobattery   a Raspberry Pi 4 B: no battery and no power supply named, the firmware's
+                 undervoltage flag clear, a printer on its hub, Wi-Fi up
 
 Run it again after editing; then `bin/plugged-dev test --update` rewrites the expected files."""
 import pathlib, shutil, struct
@@ -128,3 +130,18 @@ for port, (millivolts, milliamps) in {1: (0, 0), 2: (0, 0), 3: (20000, 4300), 4:
     smc[f"D{port}IR"] = struct.pack(">H", milliamps)
 for name, data in smc.items():
     (keys / name).write_bytes(data)
+
+# The third machine: a Raspberry Pi 4 B, made from nothing. No battery and no power_supply
+# entries at all; its firmware's undervoltage flag is a hwmon device, here clear. A printer on
+# the VL805 hub, Wi-Fi up, no screen.
+ROOT = FIXTURES / "pi-nobattery" / "sys"
+shutil.rmtree(ROOT, ignore_errors=True)
+for bus, speed in [(1, "480"), (2, "5000")]:
+    put(f"{usb}/usb{bus}", idVendor="1d6b", idProduct="0002", bcdDevice="0601", speed=speed, busnum=str(bus), devpath="0", product="xHCI Host Controller")
+put(f"{usb}/1-1", idVendor="2109", idProduct="3431", bcdDevice="0421", speed="480", busnum="1", devpath="1", product="USB2.0 Hub")
+put(f"{usb}/1-1.3", idVendor="2c99", idProduct="0002", bcdDevice="0130", speed="12", busnum="1", devpath="1.3", manufacturer="Example", product="3D Printer", serial="SN00000004")
+put(f"{net}/wlan0", device="", phy80211="", type="1", carrier="1", speed="", operstate="up", address="00:11:22:33:44:58")
+put(f"{net}/eth0", device="", type="1", carrier="0", speed="-1", operstate="down", address="00:11:22:33:44:59")
+put(f"{net}/lo", type="772", carrier="1", operstate="unknown", address="00:00:00:00:00:00")
+put("class/hwmon/hwmon0", name="cpu_thermal", temp1_input="48000")
+put("class/hwmon/hwmon1", name="rpi_volt", in0_lcrit_alarm="0")

@@ -1,5 +1,5 @@
 use super::merge::merge_containers;
-use super::{carried_interfaces, carrier_name, compact, detail, device_names, feeding_port, label, link_rate, power_state, refresh, width};
+use super::{carried_interfaces, carrier_name, compact, detail, device_names, feeding_port, label, link_rate, power_state, refresh, supply_health, width};
 use crate::model::{Display, Interface, Port, Power, Snapshot, UsbDevice};
 
 pub fn render_text(s: &Snapshot) -> String {
@@ -62,16 +62,17 @@ fn display_line(d: &Display) -> String {
 }
 
 fn power_lines(p: &Power, feeding: Option<&Port>, ports: &[Port]) -> Vec<String> {
-    let mut lines = vec![format!("  battery {}%  {}", p.percent, power_state(p))];
+    let mut lines = vec![if p.no_battery { format!("  {}", power_state(p)) } else { format!("  battery {}%  {}", p.percent, power_state(p)) }];
     if let Some(flow) = &p.battery {
         lines.push(format!("  battery {} W  {} V x {} A  {}", compact(flow.watts), compact(flow.volts), compact(flow.amps), if p.charging { "in" } else { "out" }));
     }
     let on = feeding.map(|port| format!("  on {}", port.label)).unwrap_or_default();
+    let health = supply_health(p).map(|health| format!("  {health}")).unwrap_or_default();
     if let Some(a) = &p.adapter {
         let described = if a.description.is_empty() { String::new() } else { format!("  {}", a.description) };
-        lines.push(format!("  adapter {} W  {} V x {} A{described}{on}", a.watts, compact(a.volts), compact(a.amps)));
+        lines.push(format!("  adapter {} W  {} V x {} A{described}{on}{health}", a.watts, compact(a.volts), compact(a.amps)));
     } else if p.external_connected {
-        lines.push(format!("  source  external power{}", if on.is_empty() { "  port unknown".to_string() } else { on }));
+        lines.push(format!("  source  external power{}{health}", if on.is_empty() { "  port unknown".to_string() } else { on }));
     }
     for port in ports {
         let Some(out) = &port.power_out else { continue };

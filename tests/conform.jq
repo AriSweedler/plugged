@@ -42,4 +42,7 @@ must(.schemaVersion == 1; "schemaVersion is 1")
 | must(([.ports[] | select(.powerIn == true)] | length) == 0 or .power.externalConnected; "a port that feeds the machine means external power")
 | must([.ports[].powerOut | select(. != null)] | all((.watts | type == "number" and . > 0) and (.volts | type == "number" and . > 0) and (.amps | type == "number" and . > 0)); "a port's powerOut is absent or has positive watts, volts, amps")
 | must([.ports[] | select(.powerOut != null and .powerIn == true)] | length == 0; "a port does not take power in and give it out at once")
+| must(.power.noBattery | . == null or . == true; "noBattery is absent or true")
+| must(.power | ((.noBattery == true) | not) or (.externalConnected and (.charging | not) and (.fullyCharged | not) and .percent == 0 and .battery == null and .timeRemainingMin == null); "a machine with no battery is on external power with no battery state")
+| must(.power.undervoltage | . == null or is_bool; "undervoltage is absent or a bool")
 | true

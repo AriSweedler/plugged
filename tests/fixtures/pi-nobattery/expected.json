@@ -1,0 +1,57 @@
+{
+  "displays": [],
+  "generatedAt": "2026-01-01T00:00:00Z",
+  "host": "fixture",
+  "network": [
+    {
+      "connected": false,
+      "kind": "ethernet",
+      "name": "eth0",
+      "speedMbps": 0
+    },
+    {
+      "connected": true,
+      "kind": "wi-fi",
+      "name": "wlan0",
+      "speedMbps": 0
+    }
+  ],
+  "ports": [],
+  "power": {
+    "charging": false,
+    "externalConnected": true,
+    "fullyCharged": false,
+    "noBattery": true,
+    "percent": 0,
+    "undervoltage": false
+  },
+  "schemaVersion": 1,
+  "usb": [
+    {
+      "children": [
+        {
+          "children": [],
+          "locationId": "0x01130000",
+          "name": "3D Printer",
+          "port": "bus 1",
+          "productId": 2,
+          "revision": "1.30",
+          "serial": "SN00000004",
+          "speed": 1,
+          "speedLabel": "12 Mb/s",
+          "vendor": "Example",
+          "vendorId": 11417
+        }
+      ],
+      "locationId": "0x01100000",
+      "name": "USB2.0 Hub",
+      "port": "bus 1",
+      "productId": 13361,
+      "revision": "4.21",
+      "speed": 2,
+      "speedLabel": "480 Mb/s",
+      "vendor": "",
+      "vendorId": 8457
+    }
+  ]
+}

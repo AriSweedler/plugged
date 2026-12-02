@@ -96,7 +96,9 @@ pub(crate) fn link_rate(megabits: i64) -> String {
 }
 
 pub(crate) fn power_state(p: &Power) -> String {
-    let mut state = if p.fully_charged {
+    let mut state = if p.no_battery {
+        "no battery, powered"
+    } else if p.fully_charged {
         "full"
     } else if p.charging {
         "charging"
@@ -110,6 +112,11 @@ pub(crate) fn power_state(p: &Power) -> String {
         state += &if p.charging { format!(", {minutes} min to full") } else { format!(", {minutes} min left") };
     }
     state
+}
+
+/// What the platform says of the supply's health, where it can tell: a Pi flags undervoltage.
+pub(crate) fn supply_health(p: &Power) -> Option<&'static str> {
+    p.undervoltage.map(|low| if low { "undervoltage" } else { "supply ok" })
 }
 
 /// A platform that cannot tell the refresh rate reports 0, which is left out.

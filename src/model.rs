@@ -167,6 +167,10 @@ impl BatteryFlow {
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Power {
+    /// The machine has no battery at all (a desktop, a Pi): it runs only while plugged in, so
+    /// `percent` says nothing. Written only when true.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub no_battery: bool,
     pub external_connected: bool,
     pub charging: bool,
     pub fully_charged: bool,
@@ -177,6 +181,14 @@ pub struct Power {
     pub adapter: Option<Adapter>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub battery: Option<BatteryFlow>,
+    /// Whether the supply sags below what the machine needs, where a platform can tell (a
+    /// Raspberry Pi's firmware flags it); absent where it cannot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undervoltage: Option<bool>,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 // 60 Hz is written 60, not 60.0, so the document reads the same from every implementation.
